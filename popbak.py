@@ -10,7 +10,7 @@ from datatypes import (
 from captain import Command, application, Argument
 
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"
 
 
 class Mailbox(object):
@@ -74,7 +74,7 @@ class Mailbox(object):
             with self.imap:
                 resp_code, mail_count = self.imap.connection.select(
                     mailbox=Mailbox.imap_name(self.name),
-                    readonly=readonly
+                    readonly=readonly,
                 )
                 self.count = int(String(mail_count[0]))
                 self.imap.selected_mailbox = self
@@ -153,9 +153,9 @@ class Mailbox(object):
 
             resp_code, mail_data = self.imap.connection.fetch(
                 String(mail_id),
-                "(RFC822)"
+                "(RFC822)",
             )
-            em = Email(mail_data[0][1], errors="ignore")
+            em = Email(mail_data[0][1])
             em.id = mail_id
             return em
 
@@ -320,7 +320,7 @@ class Default(Command):
             for fp in basedir.iterator.pattern("headers.txt"):
                 m = re.search(
                     r"Date:\s+(\d+-\d+-\d+T\d+:\d+:\d+Z)",
-                    fp.read_text()
+                    fp.read_text(),
                 )
 
                 if m:
@@ -347,7 +347,7 @@ class Default(Command):
                 s = "message" if mb.count == 1 else "messages"
                 attrs = " ".join(mb.attributes)
                 self.output.out(
-                    f"{mb.name} - {mb.count} {s} - Attributes: {attrs}"
+                    f"{mb.name} - {mb.count} {s} - Attributes: {attrs}",
                 )
 
     def handle_sync(
@@ -385,15 +385,11 @@ class Default(Command):
         with imap:
             for mb in self.output.increment(imap.get_mailboxes(mailbox_names)):
                 if mb.name in ignore:
-                    self.output.out(
-                        f"Ignoring {mb.name}"
-                    )
+                    self.output.out(f"Ignoring {mb.name}")
                     continue
 
                 s = "message" if mb.count == 1 else "messages"
-                self.output.out(
-                    f"Syncing {mb.name} with {mb.count} {s}"
-                )
+                self.output.out(f"Syncing {mb.name} with {mb.count} {s}")
 
                 mb_basedir = Dirpath(basedir, mb.name)
                 offset = 0
@@ -412,8 +408,8 @@ class Default(Command):
                         em.id,
                         mb.count,
                         em.datestamp("%Y-%m-%d %H:%M:%S"),
-                        em.from_addr,
-                        em.subject
+                        em.from_address,
+                        em.subject,
                     )
                     em.save(mb_basedir, save_original=True)
 
@@ -473,12 +469,12 @@ class Default(Command):
                             em.id,
                             mb.count,
                             em.datestamp("%Y-%m-%d %H:%M:%S"),
-                            em.from_addr,
-                            em.subject
+                            em.from_address,
+                            em.subject,
                         )
                         em.save(
                             Dirpath(basedir, mb.name),
-                            save_original=save_original
+                            save_original=save_original,
                         )
                         mail_info[mb.name] = em.id
 
@@ -486,7 +482,7 @@ class Default(Command):
             self.output.exception(e)
 
         self.output.out(
-            "Last mail_ids successfully backed up for each mailbox"
+            "Last mail_ids successfully backed up for each mailbox",
         )
         self.output.table(mail_info.items())
 
