@@ -418,12 +418,13 @@ class Default(Command):
 
     def handle_backup(
         self,
-        mailbox_names: list[str],
-        /, *,
+        *mailbox_names: str,
+        basedir: str = Datetime.today().date(),
         since: Datetime|None = None,
         limit: int = 0,
         offset: int = 0,
         discard_originals: bool = False,
+        ignore_existing: bool = False,
     ):
         """Backup specific mailboxes to the local filesystem
 
@@ -435,12 +436,15 @@ class Default(Command):
         according to the passed in criteria. This is great for one off
         backups
 
-        :argument mailbox_names: The mailboxes you would like to backup
+        :argument mailbox_names: The mailbox(es) you would like to backup
+        :keyword basedir: the directory to backup to
         :keyword since: The ISO8601 datestamp that messages should be after
         :keyword limit: How many messages you want to backup
         :keyword offset: The message id (mail id) you want to start on
         :keyword discard_originals: Pass this flag in to discard saving the
             full original message
+        :keyword ignore_existing: True if emails that already exist are not
+            re-saved
         """
         mail_info = {}
         save_original = not discard_originals
@@ -450,33 +454,53 @@ class Default(Command):
             with imap:
                 for mb in imap.get_mailboxes(mailbox_names):
                     mail_info[mb.name] = 0
+                    mb_basedir = Dirpath(basedir, mb.name)
 
                     if since:
                         self.output.out(
-                            "Backing up mailbox: {} from {}",
+                            "Backing up mailbox: {} from {} to directory {}",
                             mb.name,
                             since,
+                            mb_basedir,
                         )
 
                         offset = mb.find_id_since(since) + offset
 
                     else:
-                        self.output.out("Backing up mailbox: {}", mb.name)
+                        self.output.out(
+                            "Backing up mailbox: {} to directory {}",
+                            mb.name,
+                            mb_basedir,
+                        )
 
                     for em in mb.get_emails(limit, offset):
-                        self.output.out(
-                            "{}/{}. Saving {} - {} - {}",
-                            em.id,
-                            mb.count,
-                            em.datestamp("%Y-%m-%d %H:%M:%S"),
-                            em.from_address,
-                            em.subject,
-                        )
-                        em.save(
-                            Dirpath(basedir, mb.name),
-                            save_original=save_original,
-                        )
-                        mail_info[mb.name] = em.id
+                        backup = True
+
+                        if ignore_existing:
+                            em_basedir = em._get_path(mb_basedir)
+                            if em_basedir.exists():
+                                self.output.out(
+                                    "{}/{}. Ignoring {} - {} - {}",
+                                    em.id,
+                                    mb.count,
+                                    em.datestamp("%Y-%m-%d %H:%M:%S"),
+                                    em.from_address,
+                                    em.subject,
+                                )
+
+                                backup = False
+
+                        if backup:
+                            self.output.out(
+                                "{}/{}. Saving {} - {} - {}",
+                                em.id,
+                                mb.count,
+                                em.datestamp("%Y-%m-%d %H:%M:%S"),
+                                em.from_address,
+                                em.subject,
+                            )
+                            em.save(mb_basedir, save_original=save_original)
+                            mail_info[mb.name] = em.id
 
         except Exception as e:
             self.output.exception(e)
