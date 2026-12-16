@@ -388,11 +388,14 @@ class Default(Command):
                     self.output.out(f"Ignoring {mb.name}")
                     continue
 
-                s = "message" if mb.count == 1 else "messages"
-                self.output.out(f"Syncing {mb.name} with {mb.count} {s}")
-
                 mb_basedir = Dirpath(basedir, mb.name)
                 offset = 0
+
+                s = "message" if mb.count == 1 else "messages"
+                self.output.out(
+                    f"Syncing {mb.name} with {mb.count} {s}"
+                    f" to directory {mb_basedir}",
+                )
 
                 dt = self._find_dt(mb_basedir)
                 if dt:
